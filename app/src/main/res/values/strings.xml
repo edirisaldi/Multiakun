@@ -1,0 +1,33 @@
+<resources>
+    <string name="app_name">AkunHub</string>
+    <string name="tagline">Kelola multi akun media sosial &amp; AI</string>
+    <string name="auth_hero_title">Satu Hub untuk Semua Akun Digital</string>
+    <string name="auth_hero_subtitle">Atur akun media sosial dan platform AI Anda dalam ruang kerja terpisah, lengkap dengan sinkronisasi cloud yang aman.</string>
+    <string name="auth_google_button">Masuk dengan Google</string>
+    <string name="auth_security_note">Data Anda hanya dapat diakses oleh akun Google Anda sendiri. Jangan simpan kata sandi mentah di catatan.</string>
+    <string name="nav_home">Beranda</string>
+    <string name="nav_workspaces">Ruang</string>
+    <string name="nav_catalog">Platform</string>
+    <string name="nav_profile">Profil</string>
+    <string name="action_add_account">Tambah Akun</string>
+    <string name="action_add_workspace">Buat Ruang</string>
+    <string name="action_open">Buka</string>
+    <string name="action_copy">Salin</string>
+    <string name="action_save">Simpan</string>
+    <string name="action_cancel">Batal</string>
+    <string name="action_delete">Hapus</string>
+    <string name="action_sign_out">Keluar</string>
+    <string name="action_retry">Coba Lagi</string>
+    <string name="empty_accounts_title">Belum ada akun tersimpan</string>
+    <string name="empty_accounts_subtitle">Tambahkan akun Instagram, TikTok, ChatGPT, Claude, Gemini, atau platform lainnya untuk mulai mengelola.</string>
+    <string name="empty_workspaces_title">Belum ada ruang kerja</string>
+    <string name="empty_workspaces_subtitle">Pisahkan akun berdasarkan merek, klien, atau proyek AI agar tetap rapi.</string>
+    <string name="cd_auth_hero">Ilustrasi ruang kerja digital AkunHub</string>
+    <string name="cd_empty_accounts">Ilustrasi daftar akun kosong</string>
+    <string name="cd_pin_account">Sematkan akun favorit</string>
+    <string name="cd_copy_handle">Salin username atau email login</string>
+    <string name="cd_open_account">Buka halaman platform</string>
+    <string name="cd_search">Cari akun</string>
+    <string name="cd_clear_search">Hapus pencarian</string>
+    <string name="cd_close">Tutup</string>
+</resources>

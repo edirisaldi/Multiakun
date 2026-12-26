@@ -1,0 +1,179 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile document isolated strictly to the owner.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in AkunHub."
+        },
+        "email": {
+          "type": "string",
+          "description": "Owner email address (PII restricted to owner)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "Workspace": {
+      "title": "Workspace",
+      "description": "A workspace group used to organize social media and AI accounts.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Workspace display name (1-40 chars)."
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional short description (0-160 chars)."
+        },
+        "colorKey": {
+          "type": "string",
+          "enum": ["INDIGO", "CYAN", "ROSE", "EMERALD", "AMBER", "VIOLET"],
+          "description": "Accent color identifier."
+        },
+        "focus": {
+          "type": "string",
+          "enum": ["ALL", "SOCIAL", "AI"],
+          "description": "Primary focus category of this workspace."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "name", "description", "colorKey", "focus", "createdAt", "updatedAt"]
+    },
+    "ManagedAccount": {
+      "title": "ManagedAccount",
+      "description": "A single social media or AI account profile tracked in AkunHub.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID."
+        },
+        "label": {
+          "type": "string",
+          "description": "Custom display label for the account (1-60 chars)."
+        },
+        "platform": {
+          "type": "string",
+          "description": "Platform name such as Instagram, TikTok, ChatGPT, Claude, Gemini (1-40 chars)."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["SOCIAL", "AI"],
+          "description": "Account category."
+        },
+        "handle": {
+          "type": "string",
+          "description": "Username, @handle, or login email identifier (1-120 chars)."
+        },
+        "workspaceId": {
+          "type": "string",
+          "description": "Optional reference ID to a Workspace document."
+        },
+        "workspaceName": {
+          "type": "string",
+          "description": "Optional cached display name of the linked workspace."
+        },
+        "loginUrl": {
+          "type": "string",
+          "description": "Optional http/https URL to launch the account web/app page (0-300 chars)."
+        },
+        "planTier": {
+          "type": "string",
+          "description": "Plan/tier label such as Gratis, Plus, Pro, Bisnis (0-30 chars)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "BACKUP", "CHECK"],
+          "description": "Current operational status."
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Whether the account is starred/pinned for quick access."
+        },
+        "twoFaEnabled": {
+          "type": "boolean",
+          "description": "Whether the user marked 2FA as active on this account."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional safe reminder notes (0-500 chars)."
+        },
+        "lastOpenedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional server timestamp updated when the user opens this account."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "label",
+        "platform",
+        "category",
+        "handle",
+        "loginUrl",
+        "planTier",
+        "status",
+        "pinned",
+        "twoFaEnabled",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Per-user private profile record."
+    },
+    "/users/{userId}/workspaces/{workspaceId}": {
+      "schema": { "$ref": "Workspace" },
+      "description": "User-owned workspace groups for organizing accounts."
+    },
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": { "$ref": "ManagedAccount" },
+      "description": "User-owned social media and AI account entries."
+    }
+  }
+}

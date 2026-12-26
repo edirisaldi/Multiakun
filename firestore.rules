@@ -1,0 +1,163 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default-deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Domain Validation Helpers ---
+    function isValidUserProfile(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWorkspace(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+             data.description is string && data.description.size() <= 160 &&
+             data.colorKey is string && data.colorKey in ['INDIGO', 'CYAN', 'ROSE', 'EMERALD', 'AMBER', 'VIOLET'] &&
+             data.focus is string && data.focus in ['ALL', 'SOCIAL', 'AI'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidManagedAccount(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 60 &&
+             data.platform is string && data.platform.size() >= 1 && data.platform.size() <= 40 &&
+             data.category is string && data.category in ['SOCIAL', 'AI'] &&
+             data.handle is string && data.handle.size() >= 1 && data.handle.size() <= 120 &&
+             (!('workspaceId' in data) || (data.workspaceId is string && data.workspaceId.size() <= 128 && isValidId(data.workspaceId))) &&
+             (!('workspaceName' in data) || (data.workspaceName is string && data.workspaceName.size() <= 40)) &&
+             data.loginUrl is string && data.loginUrl.size() <= 300 &&
+             (data.loginUrl == '' || data.loginUrl.matches('^https?://.+')) &&
+             data.planTier is string && data.planTier.size() <= 30 &&
+             data.status is string && data.status in ['ACTIVE', 'BACKUP', 'CHECK'] &&
+             data.pinned is bool &&
+             data.twoFaEnabled is bool &&
+             data.notes is string && data.notes.size() <= 500 &&
+             (!('lastOpenedAt' in data) || isValidTimestamp(data.lastOpenedAt)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Workspaces subcollection
+      match /workspaces/{workspaceId} {
+        allow get: if isOwner(userId) && isValidId(workspaceId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(workspaceId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'description', 'colorKey', 'focus', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'description', 'colorKey', 'focus', 'createdAt', 'updatedAt']) &&
+                         isValidWorkspace(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(workspaceId) &&
+                         isValidWorkspace(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'colorKey', 'focus', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(workspaceId);
+      }
+
+      // Managed Social Media & AI Accounts subcollection
+      match /accounts/{accountId} {
+        allow get: if isOwner(userId) && isValidId(accountId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(accountId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'label', 'platform', 'category', 'handle',
+                           'loginUrl', 'planTier', 'status', 'pinned',
+                           'twoFaEnabled', 'notes', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'label', 'platform', 'category', 'handle',
+                           'workspaceId', 'workspaceName', 'loginUrl', 'planTier',
+                           'status', 'pinned', 'twoFaEnabled', 'notes',
+                           'lastOpenedAt', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidManagedAccount(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(accountId) &&
+                         isValidManagedAccount(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           // Action: full edit details
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'label', 'platform', 'category', 'handle',
+                             'workspaceId', 'workspaceName', 'loginUrl', 'planTier',
+                             'status', 'pinned', 'twoFaEnabled', 'notes', 'updatedAt'
+                           ]) ||
+                           // Action: quick toggle pin/favorite
+                           incoming().diff(existing()).affectedKeys().hasOnly(['pinned', 'updatedAt']) ||
+                           // Action: record account launch timestamp
+                           incoming().diff(existing()).affectedKeys().hasOnly(['lastOpenedAt', 'updatedAt']) ||
+                           // Action: unlink workspace when a workspace is deleted
+                           incoming().diff(existing()).affectedKeys().hasOnly(['workspaceId', 'workspaceName', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(accountId);
+      }
+    }
+  }
+}
