@@ -48,6 +48,13 @@ jobs:
             yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           fi
 
+      - name: Cek file konfigurasi penting
+        run: |
+          echo "=== Cek file di repo ==="
+          [ -f app/google-services.json ] && echo "OK: app/google-services.json ada" || echo "::warning::app/google-services.json TIDAK ditemukan di repo!"
+          [ -f app/src/main/res/values/firebase_applet_config.xml ] && echo "OK: firebase_applet_config.xml ada" || echo "::warning::firebase_applet_config.xml TIDAK ditemukan di repo!"
+          [ -f debug.keystore.base64 ] && echo "OK: debug.keystore.base64 ada" || echo "::warning::debug.keystore.base64 TIDAK ditemukan di repo!"
+
       - name: Siapkan debug.keystore
         run: |
           if [ ! -f debug.keystore ]; then
@@ -55,7 +62,7 @@ jobs:
               tr -d '\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
               echo "debug.keystore berhasil di-decode dari debug.keystore.base64"
             else
-              echo "::warning::debug.keystore.base64 tidak ditemukan di repo. Membuat keystore debug sementara untuk build CI (Google Sign-In memerlukan SHA-1 yang terdaftar di Firebase)."
+              echo "::warning::Membuat keystore debug sementara untuk build CI (Google Sign-In memerlukan SHA-1 yang terdaftar di Firebase)."
               keytool -genkeypair -v -keystore debug.keystore \
                 -storepass android -alias androiddebugkey -keypass android \
                 -keyalg RSA -keysize 2048 -validity 10000 \
@@ -64,7 +71,25 @@ jobs:
           fi
 
       - name: Build Debug APK
-        run: gradle :app:assembleDebug --stacktrace
+        run: |
+          set +e
+          gradle :app:assembleDebug --no-daemon 2>&1 | tee gradle-build.log
+          STATUS=${PIPESTATUS[0]}
+          if [ "$STATUS" -ne 0 ]; then
+            echo ""
+            echo "================ RINGKASAN ERROR ================"
+            grep -nE "^(> Task .* FAILED|e: |ERROR:|FAILURE:|\* What went wrong:|Caused by:)" gradle-build.log | tail -n 30 || true
+            echo "================================================="
+            exit "$STATUS"
+          fi
+
+      - name: Upload Artifact Build Log (jika gagal)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: akunhub-build-log
+          path: gradle-build.log
+          retention-days: 7
 
       - name: Upload Artifact Debug APK
         uses: actions/upload-artifact@v4
@@ -119,7 +144,17 @@ jobs:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle :app:assembleRelease --stacktrace
+        run: |
+          set +e
+          gradle :app:assembleRelease --no-daemon 2>&1 | tee gradle-build.log
+          STATUS=${PIPESTATUS[0]}
+          if [ "$STATUS" -ne 0 ]; then
+            echo ""
+            echo "================ RINGKASAN ERROR ================"
+            grep -nE "^(> Task .* FAILED|e: |ERROR:|FAILURE:|\* What went wrong:|Caused by:)" gradle-build.log | tail -n 30 || true
+            echo "================================================="
+            exit "$STATUS"
+          fi
 
       - name: Upload Artifact Release APK
         uses: actions/upload-artifact@v4
