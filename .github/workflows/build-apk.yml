@@ -48,12 +48,21 @@ jobs:
             yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           fi
 
-      - name: Cek file konfigurasi penting
+      - name: Siapkan app/google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          echo "=== Cek file di repo ==="
-          [ -f app/google-services.json ] && echo "OK: app/google-services.json ada" || echo "::warning::app/google-services.json TIDAK ditemukan di repo!"
-          [ -f app/src/main/res/values/firebase_applet_config.xml ] && echo "OK: firebase_applet_config.xml ada" || echo "::warning::firebase_applet_config.xml TIDAK ditemukan di repo!"
-          [ -f debug.keystore.base64 ] && echo "OK: debug.keystore.base64 ada" || echo "::warning::debug.keystore.base64 TIDAK ditemukan di repo!"
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "OK: app/google-services.json dibuat dari GitHub Secret GOOGLE_SERVICES_JSON."
+          elif [ -f app/google-services.json ]; then
+            echo "OK: app/google-services.json ditemukan di repo."
+          else
+            echo "ERROR: app/google-services.json tidak ditemukan di repo maupun GitHub Secret GOOGLE_SERVICES_JSON." >&2
+            echo "Tambahkan Secret di GitHub: Settings -> Secrets and variables -> Actions -> New repository secret" >&2
+            echo "Nama: GOOGLE_SERVICES_JSON | Isi: seluruh isi file app/google-services.json dari AI Studio." >&2
+            exit 1
+          fi
 
       - name: Siapkan debug.keystore
         run: |
@@ -62,7 +71,7 @@ jobs:
               tr -d '\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
               echo "debug.keystore berhasil di-decode dari debug.keystore.base64"
             else
-              echo "::warning::Membuat keystore debug sementara untuk build CI (Google Sign-In memerlukan SHA-1 yang terdaftar di Firebase)."
+              echo "::warning::debug.keystore.base64 tidak ditemukan di repo. Membuat keystore debug sementara untuk build CI (Google Sign-In memerlukan SHA-1 yang terdaftar di Firebase)."
               keytool -genkeypair -v -keystore debug.keystore \
                 -storepass android -alias androiddebugkey -keypass android \
                 -keyalg RSA -keysize 2048 -validity 10000 \
@@ -125,6 +134,20 @@ jobs:
           SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           if [ -n "$SDK_DIR" ] && [ -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
             yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          fi
+
+      - name: Siapkan app/google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "OK: app/google-services.json dibuat dari GitHub Secret GOOGLE_SERVICES_JSON."
+          elif [ -f app/google-services.json ]; then
+            echo "OK: app/google-services.json ditemukan di repo."
+          else
+            echo "ERROR: app/google-services.json tidak ditemukan di repo maupun GitHub Secret GOOGLE_SERVICES_JSON." >&2
+            exit 1
           fi
 
       - name: Validasi & decode release keystore dari GitHub Secrets
